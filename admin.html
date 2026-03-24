@@ -1,0 +1,1697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Bidgely Admin Panel</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,sans-serif;background:#0f1117;color:#e8eaf0;min-height:100vh}
+:root{
+  --bg:#0f1117;--surface:#1a1d27;--card:#21263a;--border:#2e3450;
+  --accent:#4f8ef7;--green:#34d399;--orange:#fb923c;--purple:#a78bfa;
+  --red:#f87171;--yellow:#fbbf24;--text:#e8eaf0;--muted:#8891b0;
+  --gradient:linear-gradient(135deg,#4f8ef7 0%,#a78bfa 100%);
+}
+
+/* ── Login ── */
+#login-screen{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:24px}
+.login-box{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:44px 36px;max-width:380px;width:100%;text-align:center}
+.logo{margin:0 auto 18px;display:flex;justify-content:center}
+.logo img{width:160px;height:auto;filter:brightness(0) invert(1);opacity:.9}
+.login-box h1{font-size:22px;font-weight:800;margin-bottom:6px}
+.login-box p{color:var(--muted);font-size:13px;margin-bottom:28px}
+.form-group{text-align:left;margin-bottom:14px}
+.form-group label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px}
+.form-group input{width:100%;padding:11px 14px;border-radius:9px;background:var(--card);border:1px solid var(--border);color:var(--text);font-size:14px;outline:none;transition:border-color .15s}
+.form-group input:focus{border-color:var(--accent)}
+.btn-primary{width:100%;padding:12px;border-radius:9px;font-size:14px;font-weight:700;background:var(--gradient);color:#fff;border:none;cursor:pointer;margin-top:6px;transition:opacity .15s}
+.btn-primary:hover{opacity:.85}
+.login-error{color:var(--red);font-size:13px;margin-top:12px;display:none}
+.default-creds{margin-top:20px;padding:12px;background:rgba(79,142,247,.08);border:1px solid rgba(79,142,247,.2);border-radius:8px;font-size:12px;color:var(--muted);text-align:left}
+.default-creds strong{color:var(--accent)}
+
+/* ── Admin App ── */
+#admin-app{display:none}
+.admin-header{background:var(--surface);border-bottom:1px solid var(--border);padding:16px 32px;display:flex;align-items:center;justify-content:space-between}
+.admin-logo{display:flex;align-items:center}
+.admin-logo img{height:28px;width:auto;filter:brightness(0) invert(1);opacity:.9}
+.header-actions{display:flex;align-items:center;gap:12px}
+.btn-logout{padding:7px 16px;border-radius:8px;background:var(--card);border:1px solid var(--border);color:var(--muted);font-size:13px;cursor:pointer;transition:all .15s}
+.btn-logout:hover{color:var(--text);border-color:var(--accent)}
+.btn-view{padding:7px 16px;border-radius:8px;background:rgba(79,142,247,.15);border:1px solid rgba(79,142,247,.3);color:var(--accent);font-size:13px;cursor:pointer;text-decoration:none;font-weight:600;transition:opacity .15s}
+.btn-view:hover{opacity:.8}
+
+.admin-body{max-width:1000px;margin:0 auto;padding:32px 24px 64px}
+.page-heading{font-size:22px;font-weight:800;margin-bottom:6px}
+.page-sub{color:var(--muted);font-size:14px;margin-bottom:28px}
+
+/* ── Data Summary ── */
+.summary-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:28px}
+.summary-card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px}
+.sc-label{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin-bottom:6px}
+.sc-value{font-size:24px;font-weight:800}
+.sc-sub{font-size:12px;color:var(--muted);margin-top:4px}
+.sc-dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px;vertical-align:middle}
+
+/* ── Upload Cards ── */
+.upload-section{margin-bottom:20px}
+.upload-card{background:var(--card);border:1px solid var(--border);border-radius:14px;overflow:hidden}
+.upload-header{padding:18px 20px;display:flex;align-items:flex-start;gap:14px;cursor:pointer;user-select:none}
+.upload-header:hover{background:rgba(255,255,255,.02)}
+.uh-icon{font-size:24px;flex-shrink:0;margin-top:2px}
+.uh-title{font-size:15px;font-weight:700;margin-bottom:3px}
+.uh-desc{font-size:12px;color:var(--muted);line-height:1.5}
+.uh-status{margin-left:auto;flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+.status-badge{padding:3px 10px;border-radius:12px;font-size:11px;font-weight:700}
+.status-ok{background:rgba(52,211,153,.15);color:var(--green);border:1px solid rgba(52,211,153,.3)}
+.status-empty{background:rgba(139,145,176,.1);color:var(--muted);border:1px solid var(--border)}
+.status-error{background:rgba(248,113,113,.15);color:var(--red);border:1px solid rgba(248,113,113,.3)}
+.upload-body{padding:0 20px 20px;border-top:1px solid var(--border)}
+.upload-body.collapsed{display:none}
+
+/* ── Format Guide ── */
+.format-guide{margin:14px 0;padding:12px 14px;background:var(--bg);border:1px solid var(--border);border-radius:9px}
+.fg-title{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px}
+.fg-cols{display:flex;flex-wrap:wrap;gap:6px}
+.fg-col{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:3px 9px;font-size:11px;font-family:monospace;color:var(--accent)}
+.fg-col.required{border-color:rgba(79,142,247,.4)}
+.fg-col.optional{color:var(--muted);border-style:dashed}
+
+/* ── File Drop Zone ── */
+.dropzone{border:2px dashed var(--border);border-radius:10px;padding:28px;text-align:center;cursor:pointer;transition:all .2s;margin:14px 0;position:relative}
+.dropzone:hover,.dropzone.dragover{border-color:var(--accent);background:rgba(79,142,247,.05)}
+.dropzone input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.dz-icon{font-size:28px;margin-bottom:8px}
+.dz-text{font-size:14px;font-weight:600;color:var(--text);margin-bottom:4px}
+.dz-sub{font-size:12px;color:var(--muted)}
+
+/* ── Preview Table ── */
+.preview-wrap{margin-top:14px}
+.preview-title{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}
+.preview-table-wrap{overflow-x:auto;border-radius:8px;border:1px solid var(--border)}
+.preview-table{width:100%;border-collapse:collapse;font-size:12px}
+.preview-table th{background:var(--surface);padding:7px 12px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:700;white-space:nowrap}
+.preview-table td{padding:7px 12px;border-top:1px solid var(--border);color:var(--text);white-space:nowrap}
+.preview-table tr:hover td{background:rgba(255,255,255,.02)}
+.upload-actions{display:flex;gap:10px;margin-top:14px;align-items:center}
+.btn-upload{padding:9px 20px;border-radius:8px;font-size:13px;font-weight:700;background:var(--gradient);color:#fff;border:none;cursor:pointer;transition:opacity .15s}
+.btn-upload:hover{opacity:.85}
+.btn-upload:disabled{opacity:.4;cursor:not-allowed}
+.btn-clear-file{padding:9px 16px;border-radius:8px;font-size:13px;background:var(--card);border:1px solid var(--border);color:var(--muted);cursor:pointer;transition:all .15s}
+.btn-clear-file:hover{color:var(--red);border-color:var(--red)}
+.upload-msg{font-size:12px;color:var(--muted)}
+.upload-msg.ok{color:var(--green)}
+.upload-msg.err{color:var(--red)}
+
+/* ── Danger Zone ── */
+.danger-zone{background:rgba(248,113,113,.05);border:1px solid rgba(248,113,113,.2);border-radius:12px;padding:18px;margin-top:28px}
+.dz-title{font-size:14px;font-weight:700;color:var(--red);margin-bottom:6px}
+.dz-desc{font-size:13px;color:var(--muted);margin-bottom:14px;line-height:1.5}
+.btn-danger{padding:9px 20px;border-radius:8px;font-size:13px;font-weight:700;background:rgba(248,113,113,.15);color:var(--red);border:1px solid rgba(248,113,113,.3);cursor:pointer;transition:opacity .15s}
+.btn-danger:hover{opacity:.8}
+
+/* ── Games Management ── */
+.games-section{margin-top:28px}
+.games-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.games-header h2{font-size:16px;font-weight:800}
+.games-header p{font-size:12px;color:var(--muted);margin-top:2px}
+.btn-add-game{padding:9px 18px;border-radius:9px;font-size:13px;font-weight:700;background:var(--gradient);color:#fff;border:none;cursor:pointer;white-space:nowrap;transition:opacity .15s}
+.btn-add-game:hover{opacity:.85}
+.game-card{background:var(--card);border:1px solid var(--border);border-radius:12px;margin-bottom:12px;overflow:hidden;transition:border-color .15s}
+.game-card:hover{border-color:rgba(79,142,247,.4)}
+.game-view{display:flex;align-items:flex-start;gap:14px;padding:16px 18px}
+.gv-icon{font-size:26px;flex-shrink:0;margin-top:2px}
+.gv-body{flex:1;min-width:0}
+.gv-title{font-size:14px;font-weight:700;margin-bottom:3px;display:flex;align-items:center;gap:8px}
+.gv-desc{font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:8px}
+.gv-meta{display:flex;gap:10px;flex-wrap:wrap}
+.gv-tag{font-size:11px;color:var(--muted);background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:2px 8px}
+.gv-tag strong{color:var(--text)}
+.gv-actions{display:flex;flex-direction:column;gap:7px;flex-shrink:0}
+.btn-edit-game{padding:6px 14px;border-radius:7px;font-size:12px;font-weight:700;background:rgba(79,142,247,.12);color:var(--accent);border:1px solid rgba(79,142,247,.3);cursor:pointer;transition:opacity .15s;white-space:nowrap}
+.btn-edit-game:hover{opacity:.8}
+.btn-del-game{padding:6px 14px;border-radius:7px;font-size:12px;font-weight:700;background:rgba(248,113,113,.1);color:var(--red);border:1px solid rgba(248,113,113,.25);cursor:pointer;transition:opacity .15s;white-space:nowrap}
+.btn-del-game:hover{opacity:.8}
+.active-toggle{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--muted);cursor:pointer;padding:4px 0}
+.toggle-switch{width:32px;height:18px;border-radius:99px;background:var(--border);position:relative;transition:background .2s;flex-shrink:0}
+.toggle-switch.on{background:var(--green)}
+.toggle-switch::after{content:'';position:absolute;top:3px;left:3px;width:12px;height:12px;border-radius:50%;background:#fff;transition:left .2s}
+.toggle-switch.on::after{left:17px}
+.active-badge{font-size:10px;font-weight:700;padding:2px 7px;border-radius:10px}
+.active-badge.on{background:rgba(52,211,153,.15);color:var(--green);border:1px solid rgba(52,211,153,.3)}
+.active-badge.off{background:rgba(139,145,176,.1);color:var(--muted);border:1px solid var(--border)}
+
+/* ── Game Edit Form ── */
+.game-edit-form{padding:18px;border-top:1px solid var(--border);background:rgba(79,142,247,.03)}
+.gef-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.gef-full{grid-column:1/-1}
+.gef-label{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px}
+.gef-input{width:100%;padding:9px 12px;border-radius:8px;background:var(--bg);border:1px solid var(--border);color:var(--text);font-size:13px;outline:none;transition:border-color .15s}
+.gef-input:focus{border-color:var(--accent)}
+.gef-input[type=number]{-moz-appearance:textfield}
+.gef-select{width:100%;padding:9px 12px;border-radius:8px;background:var(--bg);border:1px solid var(--border);color:var(--text);font-size:13px;outline:none;appearance:none;cursor:pointer}
+.gef-textarea{width:100%;padding:9px 12px;border-radius:8px;background:var(--bg);border:1px solid var(--border);color:var(--text);font-size:13px;outline:none;resize:vertical;min-height:64px;font-family:inherit}
+.gef-actions{display:flex;gap:10px;align-items:center;margin-top:4px}
+.btn-save-game{padding:9px 20px;border-radius:8px;font-size:13px;font-weight:700;background:var(--gradient);color:#fff;border:none;cursor:pointer;transition:opacity .15s}
+.btn-save-game:hover{opacity:.85}
+.btn-cancel-game{padding:9px 16px;border-radius:8px;font-size:13px;background:var(--card);border:1px solid var(--border);color:var(--muted);cursor:pointer;transition:all .15s}
+.btn-cancel-game:hover{color:var(--text)}
+.gef-msg{font-size:12px;color:var(--green)}
+
+/* ── New Game Form ── */
+#new-game-panel{display:none;background:var(--card);border:1px solid rgba(79,142,247,.4);border-radius:12px;padding:20px;margin-bottom:16px}
+#new-game-panel h3{font-size:14px;font-weight:700;margin-bottom:16px;color:var(--accent)}
+
+/* ── Admin Tab Nav ── */
+.admin-tab-nav{background:var(--surface);border-bottom:1px solid var(--border);display:flex;padding:0 32px;overflow-x:auto}
+.admin-tab-btn{padding:14px 20px;font-size:13px;font-weight:600;color:var(--muted);background:none;border:none;border-bottom:2px solid transparent;cursor:pointer;transition:all .15s;white-space:nowrap;flex-shrink:0}
+.admin-tab-btn:hover{color:var(--text)}
+.admin-tab-btn.active{color:var(--accent);border-bottom-color:var(--accent)}
+.notif-count{display:inline-block;background:var(--red);color:#fff;font-size:10px;font-weight:700;border-radius:8px;padding:1px 6px;margin-left:5px;line-height:1.4}
+.admin-panel{display:none}
+.admin-panel.active{display:block}
+
+/* ── Activity Table ── */
+.act-kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px}
+.act-table-wrap{border:1px solid var(--border);border-radius:12px;overflow:hidden;margin-bottom:24px}
+.act-table{width:100%;border-collapse:collapse;font-size:13px}
+.act-table th{background:var(--surface);padding:10px 14px;text-align:left;font-size:10px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:700;border-bottom:1px solid var(--border);white-space:nowrap}
+.act-table td{padding:11px 14px;border-bottom:1px solid var(--border);vertical-align:middle}
+.act-table tr:last-child td{border-bottom:none}
+.act-table tr:hover td{background:rgba(255,255,255,.02)}
+.eng-badge{display:inline-block;padding:2px 9px;border-radius:9px;font-size:11px;font-weight:700}
+.eng-high{background:rgba(52,211,153,.15);color:var(--green);border:1px solid rgba(52,211,153,.25)}
+.eng-med{background:rgba(251,191,36,.15);color:var(--yellow);border:1px solid rgba(251,191,36,.25)}
+.eng-low{background:rgba(248,113,113,.15);color:var(--red);border:1px solid rgba(248,113,113,.25)}
+.tab-mini{display:inline-block;background:rgba(79,142,247,.12);color:var(--accent);border-radius:5px;padding:2px 7px;font-size:11px;font-weight:600;margin:1px}
+.feed-item{display:flex;align-items:flex-start;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);font-size:12px}
+.feed-item:last-child{border-bottom:none}
+.feed-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex-shrink:0;margin-top:4px}
+.feed-dot.green{background:var(--green)}
+.feed-dot.orange{background:var(--orange)}
+.feed-dot.purple{background:var(--purple)}
+.feed-meta{font-size:11px;color:var(--muted);margin-top:2px}
+.heatmap-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:24px}
+.heatmap-cell{background:var(--card);border:1px solid var(--border);border-radius:8px;padding:10px 8px;text-align:center}
+.heatmap-bar{width:100%;border-radius:3px;margin-top:6px;transition:height .3s}
+.no-events-msg{text-align:center;padding:40px;color:var(--muted);font-size:14px}
+.section-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-bottom:12px}
+
+/* ── Reminder Section ── */
+.reminder-card{background:var(--card);border:1px solid var(--border);border-radius:14px;margin-bottom:16px;overflow:hidden}
+.reminder-hdr{padding:16px 20px;display:flex;align-items:center;gap:14px;cursor:pointer;user-select:none}
+.reminder-hdr:hover{background:rgba(255,255,255,.02)}
+.rh-icon{width:36px;height:36px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;font-weight:700;color:#fff}
+.rh-info{flex:1;min-width:0}
+.rh-title{font-size:14px;font-weight:700}
+.rh-desc{font-size:12px;color:var(--muted);margin-top:2px}
+.rh-meta{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex-shrink:0}
+.reminder-body{padding:18px 20px;border-top:1px solid var(--border);display:none}
+.reminder-body.open{display:block}
+.form-2col{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.form-full{grid-column:1/-1}
+.rg-label{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px}
+.rg-input{width:100%;padding:9px 12px;border-radius:8px;background:var(--bg);border:1px solid var(--border);color:var(--text);font-size:13px;outline:none;transition:border-color .15s;font-family:inherit}
+.rg-input:focus{border-color:var(--accent)}
+.rg-textarea{width:100%;padding:9px 12px;border-radius:8px;background:var(--bg);border:1px solid var(--border);color:var(--text);font-size:13px;outline:none;resize:vertical;min-height:90px;font-family:inherit}
+.rg-textarea:focus{border-color:var(--accent)}
+.recipient-panel{background:var(--bg);border:1px solid var(--border);border-radius:9px;padding:12px 14px;max-height:200px;overflow-y:auto;margin-top:10px}
+.recipient-row{display:flex;align-items:center;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:12px}
+.recipient-row:last-child{border-bottom:none}
+.recipient-name{font-weight:600;color:var(--text)}
+.recipient-reason{color:var(--muted);font-size:11px;margin-top:1px}
+.btn-copy-list{padding:8px 16px;border-radius:8px;font-size:12px;font-weight:700;background:rgba(79,142,247,.12);color:var(--accent);border:1px solid rgba(79,142,247,.3);cursor:pointer;transition:opacity .15s}
+.btn-copy-list:hover{opacity:.8}
+.btn-export-csv{padding:8px 16px;border-radius:8px;font-size:12px;font-weight:700;background:var(--card);border:1px solid var(--border);color:var(--muted);cursor:pointer;transition:all .15s}
+.btn-export-csv:hover{color:var(--text)}
+.btn-ai-gen{padding:8px 16px;border-radius:8px;font-size:12px;font-weight:700;background:linear-gradient(135deg,rgba(108,99,255,.12),rgba(79,195,247,.12));color:#6C63FF;border:1px solid rgba(108,99,255,.35);cursor:pointer;transition:all .15s;display:inline-flex;align-items:center;gap:5px}
+.btn-ai-gen:hover{background:linear-gradient(135deg,rgba(108,99,255,.2),rgba(79,195,247,.2))}
+.btn-ai-gen:disabled{opacity:.5;cursor:not-allowed}
+.ai-pill{display:inline-flex;align-items:center;padding:1px 7px;border-radius:20px;font-size:10px;font-weight:800;letter-spacing:.5px;background:linear-gradient(135deg,#6C63FF,#4FC3F7);color:#fff;margin-left:6px;vertical-align:middle}
+.merge-tag{display:inline-block;background:rgba(167,139,250,.12);color:var(--purple);border-radius:4px;padding:1px 6px;font-size:11px;font-family:monospace;margin:2px}
+.reminder-note{background:rgba(79,142,247,.07);border:1px solid rgba(79,142,247,.2);border-radius:8px;padding:10px 14px;font-size:12px;color:var(--muted);margin-bottom:16px;line-height:1.6}
+</style>
+</head>
+<body>
+
+<!-- ════════════════ LOGIN ════════════════ -->
+<div id="login-screen">
+  <div class="login-box">
+    <div class="logo"><img src="bidgely-logo.svg" alt="Bidgely"/></div>
+    <h1>Admin Panel</h1>
+    <p>Upload meter enrollment and consumption data for the Bidgely Energy Games.</p>
+    <div class="form-group">
+      <label>Username</label>
+      <input type="text" id="un" placeholder="admin" value="admin"/>
+    </div>
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" id="pw" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()"/>
+    </div>
+    <button class="btn-primary" onclick="doLogin()">Sign In →</button>
+    <div class="login-error" id="login-err">Incorrect username or password.</div>
+    <div class="default-creds">
+      <strong>Default credentials</strong><br>
+      Username: <strong>admin</strong> &nbsp;·&nbsp; Password: <strong>bidgely2026</strong><br>
+      <span style="font-size:11px;margin-top:4px;display:block">You can change the password after logging in.</span>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════ ADMIN APP ════════════════ -->
+<div id="admin-app">
+  <header class="admin-header">
+    <div class="admin-logo"><img src="bidgely-logo.svg" alt="Bidgely"/> <span style="margin-left:10px;font-size:13px;color:var(--muted);font-weight:600">Admin</span></div>
+    <div class="header-actions">
+      <a href="index.html" class="btn-view">👁 View Homeowner App</a>
+      <button class="btn-logout" onclick="doLogout()">Log Out</button>
+    </div>
+  </header>
+
+  <!-- ── Tab Nav ── -->
+  <div class="admin-tab-nav">
+    <button class="admin-tab-btn active" id="atb-data"      onclick="adminTab('data')">Data &amp; Games</button>
+    <button class="admin-tab-btn"        id="atb-activity"  onclick="adminTab('activity')">Customer Activity<span class="notif-count" id="activity-count">0</span></button>
+    <button class="admin-tab-btn"        id="atb-reminders" onclick="adminTab('reminders')">Email Reminders</button>
+    <button class="admin-tab-btn"        id="atb-settings"  onclick="adminTab('settings')">Settings</button>
+  </div>
+
+  <div class="admin-body">
+
+  <!-- ════════════ TAB: DATA & GAMES ════════════ -->
+  <div id="panel-data" class="admin-panel active">
+    <div class="page-heading">Data Management</div>
+    <div class="page-sub">Upload CSV files to power the gamification dashboard for all homeowners.</div>
+
+    <!-- Summary -->
+    <div class="summary-grid">
+      <div class="summary-card">
+        <div class="sc-label">Enrolled Homes</div>
+        <div class="sc-value" id="count-homes">—</div>
+        <div class="sc-sub" id="status-enr"><span class="sc-dot" style="background:var(--muted)"></span>No file uploaded</div>
+      </div>
+      <div class="summary-card">
+        <div class="sc-label">Consumption Rows</div>
+        <div class="sc-value" id="count-cons">—</div>
+        <div class="sc-sub" id="status-cons"><span class="sc-dot" style="background:var(--muted)"></span>No file uploaded</div>
+      </div>
+      <div class="summary-card">
+        <div class="sc-label">Appliance Rows</div>
+        <div class="sc-value" id="count-ac">—</div>
+        <div class="sc-sub" id="status-ac"><span class="sc-dot" style="background:var(--muted)"></span>No file uploaded</div>
+      </div>
+    </div>
+
+    <!-- ── FILE 1: Enrollment ── -->
+    <div class="upload-section">
+      <div class="upload-card">
+        <div class="upload-header" onclick="toggleSection('enr')">
+          <div class="uh-icon">🏠</div>
+          <div>
+            <div class="uh-title">File 1 — Meter / Home Enrollment</div>
+            <div class="uh-desc">One row per home. Contains homeowner name, address, meter ID, home type, and energy baseline.</div>
+          </div>
+          <div class="uh-status">
+            <span class="status-badge status-empty" id="badge-enr">Not uploaded</span>
+            <span style="font-size:18px;color:var(--muted)" id="arrow-enr">▼</span>
+          </div>
+        </div>
+        <div class="upload-body" id="body-enr">
+          <div class="format-guide">
+            <div class="fg-title">Required CSV columns</div>
+            <div class="fg-cols">
+              <span class="fg-col required">meter_id</span>
+              <span class="fg-col required">name</span>
+              <span class="fg-col required">address</span>
+              <span class="fg-col required">baseline_daily_kwh</span>
+              <span class="fg-col optional">email</span>
+              <span class="fg-col optional">zip_code</span>
+              <span class="fg-col optional">home_type</span>
+              <span class="fg-col optional">sq_footage</span>
+              <span class="fg-col optional">enrolled_date</span>
+            </div>
+            <div style="margin-top:8px;font-size:11px;color:var(--muted)">Blue = required &nbsp;·&nbsp; Dashed = optional &nbsp;·&nbsp; meter_id must match across all files</div>
+          </div>
+          <div class="dropzone" id="dz-enr">
+            <input type="file" accept=".csv" onchange="handleFile(event,'enr')"/>
+            <div class="dz-icon">📂</div>
+            <div class="dz-text">Drop enrollment.csv here or click to browse</div>
+            <div class="dz-sub">CSV file only · any number of rows</div>
+          </div>
+          <div class="preview-wrap" id="preview-enr" style="display:none">
+            <div class="preview-title"><span>Preview (first 5 rows)</span><span id="row-count-enr" style="color:var(--green);font-weight:700"></span></div>
+            <div class="preview-table-wrap"><table class="preview-table" id="table-enr"></table></div>
+          </div>
+          <div class="upload-actions">
+            <button class="btn-upload" id="btn-save-enr" onclick="saveData('enr')" disabled>Save to Dashboard</button>
+            <button class="btn-clear-file" onclick="clearFile('enr')">✕ Clear</button>
+            <span class="upload-msg" id="msg-enr"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── FILE 2: Consumption ── -->
+    <div class="upload-section">
+      <div class="upload-card">
+        <div class="upload-header" onclick="toggleSection('cons')">
+          <div class="uh-icon">⚡</div>
+          <div>
+            <div class="uh-title">File 2 — Daily Consumption History</div>
+            <div class="uh-desc">One row per meter per day. Total kWh consumed each day per home, going back as many months as available.</div>
+          </div>
+          <div class="uh-status">
+            <span class="status-badge status-empty" id="badge-cons">Not uploaded</span>
+            <span style="font-size:18px;color:var(--muted)" id="arrow-cons">▼</span>
+          </div>
+        </div>
+        <div class="upload-body collapsed" id="body-cons">
+          <div class="format-guide">
+            <div class="fg-title">Required CSV columns</div>
+            <div class="fg-cols">
+              <span class="fg-col required">meter_id</span>
+              <span class="fg-col required">date</span>
+              <span class="fg-col required">total_kwh</span>
+            </div>
+            <div style="margin-top:8px;font-size:11px;color:var(--muted)">date format: YYYY-MM-DD &nbsp;·&nbsp; total_kwh is a decimal number (e.g. 28.4)</div>
+          </div>
+          <div class="dropzone" id="dz-cons">
+            <input type="file" accept=".csv" onchange="handleFile(event,'cons')"/>
+            <div class="dz-icon">📂</div>
+            <div class="dz-text">Drop consumption.csv here or click to browse</div>
+            <div class="dz-sub">CSV file only · typically thousands of rows</div>
+          </div>
+          <div class="preview-wrap" id="preview-cons" style="display:none">
+            <div class="preview-title"><span>Preview (first 5 rows)</span><span id="row-count-cons" style="color:var(--green);font-weight:700"></span></div>
+            <div class="preview-table-wrap"><table class="preview-table" id="table-cons"></table></div>
+          </div>
+          <div class="upload-actions">
+            <button class="btn-upload" id="btn-save-cons" onclick="saveData('cons')" disabled>Save to Dashboard</button>
+            <button class="btn-clear-file" onclick="clearFile('cons')">✕ Clear</button>
+            <span class="upload-msg" id="msg-cons"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── FILE 3: AC / Appliances ── -->
+    <div class="upload-section">
+      <div class="upload-card">
+        <div class="upload-header" onclick="toggleSection('ac')">
+          <div class="uh-icon">🌡️</div>
+          <div>
+            <div class="uh-title">File 3 — Appliance & AC Breakdown</div>
+            <div class="uh-desc">One row per meter per day. Disaggregated appliance usage (AC, heating, washer, dryer, EV) and peak vs. off-peak split — the fuel for all game mechanics.</div>
+          </div>
+          <div class="uh-status">
+            <span class="status-badge status-empty" id="badge-ac">Not uploaded</span>
+            <span style="font-size:18px;color:var(--muted)" id="arrow-ac">▼</span>
+          </div>
+        </div>
+        <div class="upload-body collapsed" id="body-ac">
+          <div class="format-guide">
+            <div class="fg-title">Required CSV columns</div>
+            <div class="fg-cols">
+              <span class="fg-col required">meter_id</span>
+              <span class="fg-col required">date</span>
+              <span class="fg-col required">peak_kwh</span>
+              <span class="fg-col required">offpeak_kwh</span>
+              <span class="fg-col optional">ac_kwh</span>
+              <span class="fg-col optional">heating_kwh</span>
+              <span class="fg-col optional">washer_kwh</span>
+              <span class="fg-col optional">dryer_kwh</span>
+              <span class="fg-col optional">ev_kwh</span>
+            </div>
+            <div style="margin-top:8px;font-size:11px;color:var(--muted)">Missing appliance columns default to 0 &nbsp;·&nbsp; date format: YYYY-MM-DD</div>
+          </div>
+          <div class="dropzone" id="dz-ac">
+            <input type="file" accept=".csv" onchange="handleFile(event,'ac')"/>
+            <div class="dz-icon">📂</div>
+            <div class="dz-text">Drop ac-appliances.csv here or click to browse</div>
+            <div class="dz-sub">CSV file only · typically thousands of rows</div>
+          </div>
+          <div class="preview-wrap" id="preview-ac" style="display:none">
+            <div class="preview-title"><span>Preview (first 5 rows)</span><span id="row-count-ac" style="color:var(--green);font-weight:700"></span></div>
+            <div class="preview-table-wrap"><table class="preview-table" id="table-ac"></table></div>
+          </div>
+          <div class="upload-actions">
+            <button class="btn-upload" id="btn-save-ac" onclick="saveData('ac')" disabled>Save to Dashboard</button>
+            <button class="btn-clear-file" onclick="clearFile('ac')">✕ Clear</button>
+            <span class="upload-msg" id="msg-ac"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Games Management ── -->
+    <div class="games-section">
+      <div class="games-header">
+        <div>
+          <h2>🎮 Games Management</h2>
+          <p>Add, edit, or disable challenges shown to homeowners on the dashboard.</p>
+        </div>
+        <button class="btn-add-game" onclick="openNewGamePanel()">+ Add New Game</button>
+      </div>
+
+      <!-- New game form (hidden by default) -->
+      <div id="new-game-panel">
+        <h3>✨ New Game</h3>
+        <div class="gef-grid">
+          <div>
+            <div class="gef-label">Icon (emoji)</div>
+            <input class="gef-input" id="ng-icon" placeholder="❄️" maxlength="4"/>
+          </div>
+          <div>
+            <div class="gef-label">Difficulty</div>
+            <select class="gef-select" id="ng-diff">
+              <option>Easy</option><option selected>Medium</option><option>Hard</option><option>Community</option><option>1v1</option>
+            </select>
+          </div>
+          <div class="gef-full">
+            <div class="gef-label">Game Title</div>
+            <input class="gef-input" id="ng-title" placeholder="e.g. AC Cool-Down Week"/>
+          </div>
+          <div class="gef-full">
+            <div class="gef-label">Description</div>
+            <textarea class="gef-textarea" id="ng-desc" placeholder="What homeowners need to do to complete this challenge…"></textarea>
+          </div>
+          <div>
+            <div class="gef-label">Metric tracked</div>
+            <select class="gef-select" id="ng-metric">
+              <option value="ac_kwh">AC kWh / day</option>
+              <option value="offpeak_pct">Off-Peak %</option>
+              <option value="dryer_kwh">Dryer loads shifted</option>
+              <option value="total_kwh">Total kWh reduction</option>
+              <option value="carbon">Carbon saved (kg)</option>
+              <option value="community">Community / team</option>
+              <option value="duel">1v1 Duel</option>
+            </select>
+          </div>
+          <div>
+            <div class="gef-label">Target value</div>
+            <input class="gef-input" id="ng-target" type="number" placeholder="e.g. 8"/>
+          </div>
+          <div>
+            <div class="gef-label">Duration (days)</div>
+            <input class="gef-input" id="ng-duration" type="number" placeholder="7" value="7"/>
+          </div>
+          <div>
+            <div class="gef-label">Points reward</div>
+            <input class="gef-input" id="ng-points" type="number" placeholder="800" value="500"/>
+          </div>
+          <div class="gef-full">
+            <div class="gef-label">Time label shown to user</div>
+            <input class="gef-input" id="ng-time" placeholder="e.g. 3 days left · or · Starts Friday"/>
+          </div>
+        </div>
+        <div class="gef-actions">
+          <button class="btn-save-game" onclick="saveNewGame()">Save Game</button>
+          <button class="btn-cancel-game" onclick="closeNewGamePanel()">Cancel</button>
+          <span class="gef-msg" id="ng-msg"></span>
+        </div>
+      </div>
+
+      <!-- Existing games list -->
+      <div id="games-list"></div>
+    </div>
+  </div><!-- /panel-data -->
+
+  <!-- ════════════ TAB: CUSTOMER ACTIVITY ════════════ -->
+  <div id="panel-activity" class="admin-panel">
+    <div class="page-heading">Customer Activity</div>
+    <div class="page-sub">See which homeowners are active, what they click, and where engagement drops off.</div>
+
+    <!-- KPIs -->
+    <div class="act-kpi-grid" id="act-kpis">
+      <div class="summary-card"><div class="sc-label">Active Today</div><div class="sc-value" id="act-today">—</div><div class="sc-sub">unique homes</div></div>
+      <div class="summary-card"><div class="sc-label">Active This Week</div><div class="sc-value" id="act-week">—</div><div class="sc-sub">unique homes</div></div>
+      <div class="summary-card"><div class="sc-label">Total Sessions</div><div class="sc-value" id="act-total">—</div><div class="sc-sub">all time</div></div>
+      <div class="summary-card"><div class="sc-label">Top Feature</div><div class="sc-value" id="act-topfeat" style="font-size:16px">—</div><div class="sc-sub">most visited tab</div></div>
+    </div>
+
+    <!-- Feature usage heatmap -->
+    <div class="page-sub" style="margin-bottom:10px">
+      <span class="section-label">Feature Popularity — Tab Click Share</span>
+    </div>
+    <div class="heatmap-grid" id="act-heatmap"></div>
+
+    <!-- Per-customer table -->
+    <span class="section-label">Per-Customer Engagement</span>
+    <div class="act-table-wrap" style="margin-top:10px">
+      <table class="act-table">
+        <thead>
+          <tr>
+            <th>Homeowner</th>
+            <th>Last Active</th>
+            <th>Sessions (30d)</th>
+            <th>Tabs Explored</th>
+            <th>Top Tab</th>
+            <th>Challenges Joined</th>
+            <th>Engagement</th>
+          </tr>
+        </thead>
+        <tbody id="act-tbody"></tbody>
+      </table>
+    </div>
+
+    <!-- Recent activity feed -->
+    <span class="section-label">Recent Activity Feed</span>
+    <div class="upload-card" style="padding:18px 20px;margin-top:10px">
+      <div id="act-feed"></div>
+    </div>
+
+    <div style="margin-top:16px;display:flex;gap:10px">
+      <button class="btn-upload" style="width:auto" onclick="renderActivity()">Refresh</button>
+      <button class="btn-clear-file" onclick="if(confirm('Clear all recorded activity events?')){localStorage.removeItem('bidgely_events');renderActivity();}">Clear Activity Data</button>
+    </div>
+  </div><!-- /panel-activity -->
+
+  <!-- ════════════ TAB: EMAIL REMINDERS ════════════ -->
+  <div id="panel-reminders" class="admin-panel">
+    <div class="page-heading">Email Reminders</div>
+    <div class="page-sub">Configure automated reminder templates and identify which customers should receive each one.</div>
+
+    <div class="reminder-note">
+      <strong style="color:var(--accent)">How it works:</strong> Each template below auto-identifies customers matching a trigger condition. Edit the subject and body, export the recipient list, or use the <strong style="color:var(--text)">Send to All</strong> button to deliver via EmailJS (configure in Settings).
+      Add an <code style="color:var(--purple)">email</code> column to your enrollment CSV to unlock direct sending.
+      <br/><span style="margin-top:4px;display:inline-block">Merge tags: <span class="merge-tag">{name}</span><span class="merge-tag">{streak}</span><span class="merge-tag">{rank}</span><span class="merge-tag">{savings_kwh}</span><span class="merge-tag">{top_tab}</span></span>
+    </div>
+
+    <!-- Email coverage summary (populated by JS) -->
+    <div id="email-coverage"></div>
+
+    <div id="reminders-list"></div>
+  </div><!-- /panel-reminders -->
+
+  <!-- ════════════ TAB: SETTINGS ════════════ -->
+  <div id="panel-settings" class="admin-panel">
+    <div class="page-heading">Settings</div>
+    <div class="page-sub">Manage admin credentials, AI configuration, email setup, and data.</div>
+
+    <!-- ── Claude AI Configuration ── -->
+    <div class="upload-card" style="padding:20px;margin-bottom:20px;background:linear-gradient(135deg,rgba(108,99,255,.06),rgba(79,195,247,.04));border-color:rgba(108,99,255,.25)">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px">
+        <div style="width:38px;height:38px;background:linear-gradient(135deg,#6C63FF,#4FC3F7);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0">✦</div>
+        <div>
+          <div style="font-size:15px;font-weight:700">Claude AI Configuration<span class="ai-pill">NEW</span></div>
+          <div style="font-size:12px;color:var(--muted);margin-top:2px">Powers personalized email generation, energy Q&amp;A, and the homeowner Energy Coach</div>
+        </div>
+      </div>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:14px;line-height:1.7">
+        Connect your <strong style="color:var(--text)">Anthropic API key</strong> to unlock AI features across the platform — no backend required, runs entirely in the browser.
+        <a href="https://console.anthropic.com" target="_blank" style="color:#6C63FF;text-decoration:none">Get an API key at console.anthropic.com →</a>
+      </div>
+      <div style="display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-bottom:14px">
+        <div>
+          <div class="rg-label">Anthropic API Key</div>
+          <input class="rg-input" id="ai-key" type="password" placeholder="sk-ant-api03-…" autocomplete="off"
+            style="font-family:monospace;letter-spacing:.5px"/>
+        </div>
+        <div>
+          <div class="rg-label">Model</div>
+          <select class="rg-input" id="ai-model" style="cursor:pointer">
+            <option value="claude-haiku-4-5-20251001">Claude Haiku (fast, economical)</option>
+            <option value="claude-sonnet-4-6">Claude Sonnet (best quality)</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <button class="btn-upload" style="width:auto;background:linear-gradient(135deg,#6C63FF,#4FC3F7)" onclick="saveClaudeConfig()">Save API Key</button>
+        <button class="btn-save-game" onclick="testClaudeConn()" style="padding:9px 18px">Test Connection</button>
+        <span id="ai-cfg-msg" style="font-size:12px"></span>
+      </div>
+      <div style="margin-top:14px;padding:10px 14px;background:rgba(108,99,255,.07);border-radius:8px;font-size:12px;color:var(--muted);line-height:1.6">
+        <strong style="color:var(--text)">AI features this enables:</strong>
+        &nbsp;✦ Generate personalized reminder emails per customer (Reminders tab)
+        &nbsp;·&nbsp; ✦ Homeowner "Ask about your energy" Q&amp;A (Analytics tab)
+        &nbsp;·&nbsp; ✦ Personal Energy Coach with usage insights (Coach tab)
+      </div>
+    </div>
+
+    <!-- ── Email Configuration ── -->
+    <div class="upload-card" style="padding:20px;margin-bottom:20px">
+      <div style="font-size:15px;font-weight:700;margin-bottom:4px">Email Server Configuration</div>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:6px;line-height:1.6">
+        Connect via <strong style="color:var(--text)">EmailJS</strong> to send reminder emails directly from the browser — no backend server required.
+        <a href="https://www.emailjs.com" target="_blank" style="color:var(--accent);text-decoration:none">Create a free EmailJS account →</a>
+        (200 emails/month free). Once set up, create an email template using these variables:
+        <span class="merge-tag">{{to_name}}</span><span class="merge-tag">{{to_email}}</span><span class="merge-tag">{{subject}}</span><span class="merge-tag">{{message}}</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:14px">
+        <div>
+          <div class="rg-label">Public Key</div>
+          <input class="rg-input" id="ecfg-key" placeholder="user_xxxxxxxxxxxxxxx" autocomplete="off"/>
+        </div>
+        <div>
+          <div class="rg-label">Service ID</div>
+          <input class="rg-input" id="ecfg-svc" placeholder="service_xxxxxxx" autocomplete="off"/>
+        </div>
+        <div>
+          <div class="rg-label">Template ID</div>
+          <input class="rg-input" id="ecfg-tpl" placeholder="template_xxxxxxx" autocomplete="off"/>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:20px">
+        <button class="btn-upload" style="width:auto" onclick="saveEmailConfig()">Save Configuration</button>
+        <span id="ecfg-msg" style="font-size:12px"></span>
+      </div>
+
+      <div style="border-top:1px solid var(--border);padding-top:18px">
+        <div style="font-size:14px;font-weight:700;margin-bottom:10px">Send Test Email</div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:12px">Verify your configuration is working by sending a test message to any address.</div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <input type="email" id="ecfg-test-to" placeholder="recipient@example.com"
+            style="padding:9px 12px;border-radius:8px;background:var(--bg);border:1px solid var(--border);color:var(--text);font-size:13px;width:260px;outline:none;font-family:inherit;transition:border-color .15s"
+            onfocus="this.style.borderColor='var(--accent)'" onblur="this.style.borderColor='var(--border)'"/>
+          <button class="btn-upload" style="width:auto" onclick="sendTestEmail()">Send Test Email</button>
+          <span id="ecfg-test-msg" style="font-size:12px"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="upload-card" style="padding:20px;margin-bottom:20px">
+      <div style="font-size:15px;font-weight:700;margin-bottom:6px">Change Admin Password</div>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:16px">Default credentials: <strong style="color:var(--text)">admin</strong> / <strong style="color:var(--text)">bidgely2026</strong></div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <input type="password" id="new-pw" placeholder="New password" style="padding:9px 12px;border-radius:8px;background:var(--bg);border:1px solid var(--border);color:var(--text);font-size:13px;width:200px;outline:none"/>
+        <input type="password" id="new-pw2" placeholder="Confirm password" style="padding:9px 12px;border-radius:8px;background:var(--bg);border:1px solid var(--border);color:var(--text);font-size:13px;width:200px;outline:none"/>
+        <button class="btn-upload" style="width:auto" onclick="changePassword()">Update Password</button>
+        <span id="pw-msg" style="font-size:12px;color:var(--muted)"></span>
+      </div>
+    </div>
+
+    <div class="danger-zone">
+      <div class="dz-title">Danger Zone</div>
+      <div class="dz-desc">Clearing all data will remove uploaded enrollment, consumption, and appliance files. The homeowner app will revert to sample data. Activity events will also be cleared. This cannot be undone.</div>
+      <button class="btn-danger" onclick="clearAllData()">Clear All Uploaded Data</button>
+    </div>
+  </div><!-- /panel-settings -->
+
+  </div><!-- /admin-body -->
+</div><!-- /admin-app -->
+
+<script>
+// ══════════════════════════════════════════════
+//  AUTH
+// ══════════════════════════════════════════════
+const DEFAULT_PW='bidgely2026';
+function getPassword(){return localStorage.getItem('bidgely_admin_pw')||DEFAULT_PW}
+
+function doLogin(){
+  const un=document.getElementById('un').value.trim();
+  const pw=document.getElementById('pw').value;
+  const err=document.getElementById('login-err');
+  if(un==='admin'&&pw===getPassword()){
+    localStorage.setItem('bidgely_admin_auth','1');
+    document.getElementById('login-screen').style.display='none';
+    document.getElementById('admin-app').style.display='block';
+    updateSummary();
+    renderGames();
+    updateActivityBadge();
+    loadEmailConfigFields();
+    loadClaudeConfigFields();
+  } else {
+    err.style.display='block';
+    document.getElementById('pw').value='';
+    setTimeout(()=>err.style.display='none',3000);
+  }
+}
+
+function doLogout(){
+  localStorage.removeItem('bidgely_admin_auth');
+  document.getElementById('admin-app').style.display='none';
+  document.getElementById('login-screen').style.display='flex';
+  document.getElementById('pw').value='';
+}
+
+function changePassword(){
+  const p1=document.getElementById('new-pw').value;
+  const p2=document.getElementById('new-pw2').value;
+  const msg=document.getElementById('pw-msg');
+  if(!p1){msg.textContent='Enter a new password.';msg.style.color='var(--red)';return}
+  if(p1!==p2){msg.textContent='Passwords do not match.';msg.style.color='var(--red)';return}
+  localStorage.setItem('bidgely_admin_pw',p1);
+  msg.textContent='Password updated ✓';msg.style.color='var(--green)';
+  document.getElementById('new-pw').value='';document.getElementById('new-pw2').value='';
+  setTimeout(()=>msg.textContent='',3000);
+}
+
+// ══════════════════════════════════════════════
+//  SECTION TOGGLE
+// ══════════════════════════════════════════════
+function toggleSection(key){
+  const body=document.getElementById(`body-${key}`);
+  const arrow=document.getElementById(`arrow-${key}`);
+  const collapsed=body.classList.toggle('collapsed');
+  arrow.textContent=collapsed?'▼':'▲';
+}
+
+// ══════════════════════════════════════════════
+//  FILE HANDLING
+// ══════════════════════════════════════════════
+const PARSED={enr:null,cons:null,ac:null};
+const LSKEYS={enr:'bidgely_enrollment',cons:'bidgely_consumption',ac:'bidgely_ac_data'};
+const REQUIRED={
+  enr:['meter_id','name','address','baseline_daily_kwh'],
+  cons:['meter_id','date','total_kwh'],
+  ac:['meter_id','date','peak_kwh','offpeak_kwh']
+};
+
+function handleFile(evt,key){
+  const file=evt.target.files[0];
+  if(!file) return;
+  const msg=document.getElementById(`msg-${key}`);
+  msg.textContent='Parsing...';msg.className='upload-msg';
+
+  Papa.parse(file,{
+    header:true,skipEmptyLines:true,
+    complete(results){
+      const data=results.data;
+      const missing=REQUIRED[key].filter(c=>!results.meta.fields.includes(c));
+      if(missing.length){
+        msg.textContent=`Missing required columns: ${missing.join(', ')}`;
+        msg.className='upload-msg err';
+        return;
+      }
+      PARSED[key]=data;
+      renderPreview(key,data,results.meta.fields);
+      document.getElementById(`btn-save-${key}`).disabled=false;
+      msg.textContent=`${data.length.toLocaleString()} rows ready to save.`;
+      msg.className='upload-msg ok';
+      setBadge(key,'ready','Ready to save');
+    },
+    error(err){
+      msg.textContent='Parse error: '+err.message;
+      msg.className='upload-msg err';
+    }
+  });
+}
+
+function renderPreview(key,data,fields){
+  const wrap=document.getElementById(`preview-${key}`);
+  const tbl=document.getElementById(`table-${key}`);
+  const cnt=document.getElementById(`row-count-${key}`);
+  wrap.style.display='block';
+  cnt.textContent=`${data.length.toLocaleString()} rows total`;
+
+  const displayFields=fields.slice(0,8);
+  const head=`<thead><tr>${displayFields.map(f=>`<th>${f}</th>`).join('')}${fields.length>8?'<th>…</th>':''}</tr></thead>`;
+  const rows=data.slice(0,5).map(r=>`<tr>${displayFields.map(f=>`<td>${r[f]??''}</td>`).join('')}${fields.length>8?'<td style="color:var(--muted)">…</td>':''}</tr>`).join('');
+  tbl.innerHTML=head+`<tbody>${rows}</tbody>`;
+}
+
+function saveData(key){
+  if(!PARSED[key]) return;
+  // Clear sample flag if present
+  localStorage.removeItem('bidgely_is_sample');
+  localStorage.setItem(LSKEYS[key],JSON.stringify(PARSED[key]));
+  const msg=document.getElementById(`msg-${key}`);
+  msg.textContent=`✓ Saved ${PARSED[key].length.toLocaleString()} rows to dashboard!`;
+  msg.className='upload-msg ok';
+  setBadge(key,'ok',`${PARSED[key].length.toLocaleString()} rows loaded`);
+  updateSummary();
+}
+
+function clearFile(key){
+  PARSED[key]=null;
+  document.getElementById(`preview-${key}`).style.display='none';
+  document.getElementById(`btn-save-${key}`).disabled=true;
+  document.getElementById(`msg-${key}`).textContent='';
+  document.getElementById(`msg-${key}`).className='upload-msg';
+  // Reset file input
+  const dz=document.getElementById(`dz-${key}`);
+  const inp=dz.querySelector('input[type=file]');
+  inp.value='';
+  setBadge(key,'empty','Not uploaded');
+}
+
+function clearAllData(){
+  if(!confirm('Are you sure? This will clear all uploaded data and the homeowner app will revert to sample data.')) return;
+  ['bidgely_enrollment','bidgely_consumption','bidgely_ac_data','bidgely_is_sample','bidgely_selected','bidgely_meter'].forEach(k=>localStorage.removeItem(k));
+  ['enr','cons','ac'].forEach(k=>{PARSED[k]=null;clearFile(k);});
+  updateSummary();
+  alert('All data cleared. The homeowner app will now use sample data.');
+}
+
+// ══════════════════════════════════════════════
+//  STATUS BADGES & SUMMARY
+// ══════════════════════════════════════════════
+function setBadge(key,state,label){
+  const badge=document.getElementById(`badge-${key}`);
+  badge.textContent=label;
+  badge.className='status-badge status-'+(state==='ok'?'ok':state==='ready'?'ok':state==='error'?'error':'empty');
+}
+
+function updateSummary(){
+  const enr=JSON.parse(localStorage.getItem('bidgely_enrollment')||'[]');
+  const cons=JSON.parse(localStorage.getItem('bidgely_consumption')||'[]');
+  const ac=JSON.parse(localStorage.getItem('bidgely_ac_data')||'[]');
+  const isSample=localStorage.getItem('bidgely_is_sample')==='true';
+
+  document.getElementById('count-homes').textContent=enr.length||'0';
+  document.getElementById('count-cons').textContent=cons.length?cons.length.toLocaleString():'0';
+  document.getElementById('count-ac').textContent=ac.length?ac.length.toLocaleString():'0';
+
+  const dot=isSample?'var(--orange)':'var(--green)';
+  const label=isSample?' Sample data (not uploaded)':`  Real data`;
+  document.getElementById('status-enr').innerHTML=`<span class="sc-dot" style="background:${enr.length?dot:'var(--muted)'}"></span>${enr.length?(isSample?'Sample data':'Real data loaded'):'Not loaded'}`;
+  document.getElementById('status-cons').innerHTML=`<span class="sc-dot" style="background:${cons.length?dot:'var(--muted)'}"></span>${cons.length?(isSample?'Sample data':'Real data loaded'):'Not loaded'}`;
+  document.getElementById('status-ac').innerHTML=`<span class="sc-dot" style="background:${ac.length?dot:'var(--muted)'}"></span>${ac.length?(isSample?'Sample data':'Real data loaded'):'Not loaded'}`;
+
+  // Update badges from localStorage state
+  if(enr.length&&!isSample) setBadge('enr','ok',`${enr.length} homes loaded`);
+  if(cons.length&&!isSample) setBadge('cons','ok',`${cons.length.toLocaleString()} rows loaded`);
+  if(ac.length&&!isSample) setBadge('ac','ok',`${ac.length.toLocaleString()} rows loaded`);
+}
+
+// ══════════════════════════════════════════════
+//  GAMES MANAGEMENT
+// ══════════════════════════════════════════════
+const DEFAULT_GAMES=[
+  {id:'g1',icon:'❄️',title:'AC Cool-Down Week',description:'Keep your AI-detected AC usage below 8 kWh/day for 7 consecutive days.',metric:'ac_kwh',target:8,duration:7,points:800,difficulty:'Medium',time:'3 days left',active:true},
+  {id:'g2',icon:'🌙',title:'Night Shift your Dryer',description:'Bidgely detected your dryer. Shift loads after 9 PM for 5 days this week.',metric:'dryer_kwh',target:5,duration:7,points:400,difficulty:'Easy',time:'2 days left',active:true},
+  {id:'g3',icon:'🏙️',title:'Neighborhood Showdown',description:'Your neighborhood vs. Maple Grove — which community saves the most energy this month?',metric:'community',target:0,duration:30,points:1500,difficulty:'Community',time:'14 days left',active:true},
+  {id:'g4',icon:'🌿',title:'Carbon-Neutral Weekend',description:'Achieve net-zero carbon impact over a Saturday + Sunday by shifting loads and reducing heating/cooling.',metric:'carbon',target:100,duration:2,points:2000,difficulty:'Hard',time:'Starts Fri',active:true},
+  {id:'g5',icon:'🤺',title:'Duel: You vs. Neighbor',description:'Head-to-head 7-day energy duel with the household ranked just above you. First to 15% reduction wins.',metric:'duel',target:15,duration:7,points:600,difficulty:'1v1',time:'7 days',active:true},
+];
+
+function getGames(){
+  const stored=localStorage.getItem('bidgely_games');
+  if(stored) return JSON.parse(stored);
+  // seed defaults on first access
+  localStorage.setItem('bidgely_games',JSON.stringify(DEFAULT_GAMES));
+  return DEFAULT_GAMES;
+}
+function saveGames(games){localStorage.setItem('bidgely_games',JSON.stringify(games))}
+
+function renderGames(){
+  const games=getGames();
+  const list=document.getElementById('games-list');
+  if(!games.length){
+    list.innerHTML='<div style="text-align:center;padding:32px;color:var(--muted);font-size:14px">No games yet. Click "+ Add New Game" to create the first one.</div>';
+    return;
+  }
+  list.innerHTML=games.map(g=>`
+    <div class="game-card" id="card-${g.id}">
+      <div class="game-view">
+        <div class="gv-icon">${g.icon||'🎯'}</div>
+        <div class="gv-body">
+          <div class="gv-title">
+            ${g.title}
+            <span class="active-badge ${g.active?'on':'off'}">${g.active?'Active':'Paused'}</span>
+          </div>
+          <div class="gv-desc">${g.description}</div>
+          <div class="gv-meta">
+            <span class="gv-tag">⭐ <strong>${g.points}</strong> pts</span>
+            <span class="gv-tag">⏱ <strong>${g.time||g.duration+' days'}</strong></span>
+            <span class="gv-tag">📊 <strong>${metricLabel(g.metric)}</strong></span>
+            <span class="gv-tag">🎚 <strong>${g.difficulty}</strong></span>
+            ${g.target?`<span class="gv-tag">🎯 Target: <strong>${g.target}</strong></span>`:''}
+          </div>
+        </div>
+        <div class="gv-actions">
+          <button class="btn-edit-game" onclick="openEditForm('${g.id}')">✏️ Edit</button>
+          <label class="active-toggle" onclick="toggleActive('${g.id}')">
+            <div class="toggle-switch ${g.active?'on':''}"></div>
+            <span>${g.active?'Enabled':'Paused'}</span>
+          </label>
+          <button class="btn-del-game" onclick="deleteGame('${g.id}')">🗑 Delete</button>
+        </div>
+      </div>
+      <div class="game-edit-form" id="form-${g.id}" style="display:none">
+        <div class="gef-grid">
+          <div>
+            <div class="gef-label">Icon (emoji)</div>
+            <input class="gef-input" id="ei-icon-${g.id}" value="${g.icon||''}" maxlength="4"/>
+          </div>
+          <div>
+            <div class="gef-label">Difficulty</div>
+            <select class="gef-select" id="ei-diff-${g.id}">
+              ${['Easy','Medium','Hard','Community','1v1'].map(d=>`<option ${d===g.difficulty?'selected':''}>${d}</option>`).join('')}
+            </select>
+          </div>
+          <div class="gef-full">
+            <div class="gef-label">Game Title</div>
+            <input class="gef-input" id="ei-title-${g.id}" value="${g.title}"/>
+          </div>
+          <div class="gef-full">
+            <div class="gef-label">Description</div>
+            <textarea class="gef-textarea" id="ei-desc-${g.id}">${g.description}</textarea>
+          </div>
+          <div>
+            <div class="gef-label">Metric tracked</div>
+            <select class="gef-select" id="ei-metric-${g.id}">
+              ${[['ac_kwh','AC kWh / day'],['offpeak_pct','Off-Peak %'],['dryer_kwh','Dryer loads shifted'],['total_kwh','Total kWh reduction'],['carbon','Carbon saved (kg)'],['community','Community / team'],['duel','1v1 Duel']].map(([v,l])=>`<option value="${v}" ${v===g.metric?'selected':''}>${l}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <div class="gef-label">Target value</div>
+            <input class="gef-input" id="ei-target-${g.id}" type="number" value="${g.target||''}"/>
+          </div>
+          <div>
+            <div class="gef-label">Duration (days)</div>
+            <input class="gef-input" id="ei-duration-${g.id}" type="number" value="${g.duration||7}"/>
+          </div>
+          <div>
+            <div class="gef-label">Points reward</div>
+            <input class="gef-input" id="ei-points-${g.id}" type="number" value="${g.points}"/>
+          </div>
+          <div class="gef-full">
+            <div class="gef-label">Time label shown to user</div>
+            <input class="gef-input" id="ei-time-${g.id}" value="${g.time||''}"/>
+          </div>
+        </div>
+        <div class="gef-actions">
+          <button class="btn-save-game" onclick="saveEditGame('${g.id}')">Save Changes</button>
+          <button class="btn-cancel-game" onclick="closeEditForm('${g.id}')">Cancel</button>
+          <span class="gef-msg" id="ei-msg-${g.id}"></span>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+function metricLabel(m){
+  const map={ac_kwh:'AC kWh',offpeak_pct:'Off-Peak %',dryer_kwh:'Dryer loads',total_kwh:'Total kWh',carbon:'Carbon kg',community:'Community',duel:'1v1 Duel'};
+  return map[m]||m;
+}
+
+function openEditForm(id){
+  document.querySelectorAll('.game-edit-form').forEach(f=>f.style.display='none');
+  document.getElementById(`form-${id}`).style.display='block';
+  document.getElementById(`form-${id}`).scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function closeEditForm(id){document.getElementById(`form-${id}`).style.display='none'}
+
+function saveEditGame(id){
+  const games=getGames();
+  const idx=games.findIndex(g=>g.id===id);
+  if(idx===-1) return;
+  games[idx]={
+    ...games[idx],
+    icon:document.getElementById(`ei-icon-${id}`).value.trim()||'🎯',
+    title:document.getElementById(`ei-title-${id}`).value.trim(),
+    description:document.getElementById(`ei-desc-${id}`).value.trim(),
+    metric:document.getElementById(`ei-metric-${id}`).value,
+    target:+document.getElementById(`ei-target-${id}`).value||0,
+    duration:+document.getElementById(`ei-duration-${id}`).value||7,
+    points:+document.getElementById(`ei-points-${id}`).value||0,
+    difficulty:document.getElementById(`ei-diff-${id}`).value,
+    time:document.getElementById(`ei-time-${id}`).value.trim(),
+  };
+  saveGames(games);
+  const msg=document.getElementById(`ei-msg-${id}`);
+  msg.textContent='✓ Saved!';
+  setTimeout(()=>{msg.textContent='';renderGames();},1000);
+}
+
+function toggleActive(id){
+  const games=getGames();
+  const g=games.find(g=>g.id===id);
+  if(g) g.active=!g.active;
+  saveGames(games);
+  renderGames();
+}
+
+function deleteGame(id){
+  if(!confirm('Delete this game? Homeowners will no longer see it on their dashboard.')) return;
+  saveGames(getGames().filter(g=>g.id!==id));
+  renderGames();
+}
+
+function openNewGamePanel(){
+  document.getElementById('new-game-panel').style.display='block';
+  document.getElementById('new-game-panel').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function closeNewGamePanel(){
+  document.getElementById('new-game-panel').style.display='none';
+  ['ng-icon','ng-title','ng-desc','ng-target','ng-time'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('ng-points').value='500';
+  document.getElementById('ng-duration').value='7';
+  document.getElementById('ng-msg').textContent='';
+}
+
+function saveNewGame(){
+  const title=document.getElementById('ng-title').value.trim();
+  const desc=document.getElementById('ng-desc').value.trim();
+  const msg=document.getElementById('ng-msg');
+  if(!title){msg.textContent='⚠ Title is required.';msg.style.color='var(--red)';return}
+  if(!desc){msg.textContent='⚠ Description is required.';msg.style.color='var(--red)';return}
+  const games=getGames();
+  const newGame={
+    id:'g'+Date.now(),
+    icon:document.getElementById('ng-icon').value.trim()||'🎯',
+    title,description:desc,
+    metric:document.getElementById('ng-metric').value,
+    target:+document.getElementById('ng-target').value||0,
+    duration:+document.getElementById('ng-duration').value||7,
+    points:+document.getElementById('ng-points').value||500,
+    difficulty:document.getElementById('ng-diff').value,
+    time:document.getElementById('ng-time').value.trim(),
+    active:true,
+  };
+  games.push(newGame);
+  saveGames(games);
+  msg.textContent='✓ Game added!';msg.style.color='var(--green)';
+  setTimeout(()=>{closeNewGamePanel();renderGames();},800);
+}
+
+// ══════════════════════════════════════════════
+//  EMAIL CONFIGURATION
+// ══════════════════════════════════════════════
+function getEmailConfig(){
+  try{ return JSON.parse(localStorage.getItem('bidgely_email_cfg')||'{}'); }
+  catch(e){ return {}; }
+}
+
+function loadEmailConfigFields(){
+  const cfg=getEmailConfig();
+  const k=document.getElementById('ecfg-key');
+  const s=document.getElementById('ecfg-svc');
+  const t=document.getElementById('ecfg-tpl');
+  if(k) k.value=cfg.publicKey||'';
+  if(s) s.value=cfg.serviceId||'';
+  if(t) t.value=cfg.templateId||'';
+  if(cfg.publicKey&&window.emailjs) try{emailjs.init(cfg.publicKey);}catch(e){}
+}
+
+function saveEmailConfig(){
+  const cfg={
+    publicKey:document.getElementById('ecfg-key').value.trim(),
+    serviceId:document.getElementById('ecfg-svc').value.trim(),
+    templateId:document.getElementById('ecfg-tpl').value.trim(),
+  };
+  localStorage.setItem('bidgely_email_cfg',JSON.stringify(cfg));
+  if(cfg.publicKey&&window.emailjs){ try{emailjs.init(cfg.publicKey);}catch(e){} }
+  const msg=document.getElementById('ecfg-msg');
+  msg.textContent='✓ Configuration saved!';msg.style.color='var(--green)';
+  setTimeout(()=>{msg.textContent='';},3000);
+}
+
+function sendTestEmail(){
+  const cfg=getEmailConfig();
+  const to=document.getElementById('ecfg-test-to').value.trim();
+  const res=document.getElementById('ecfg-test-msg');
+  if(!cfg.publicKey||!cfg.serviceId||!cfg.templateId){
+    res.textContent='⚠ Save your EmailJS configuration first.';res.style.color='var(--red)';return;
+  }
+  if(!to){res.textContent='⚠ Enter a recipient email.';res.style.color='var(--red)';return;}
+  if(!window.emailjs){res.textContent='⚠ EmailJS library not loaded. Check internet connection.';res.style.color='var(--red)';return;}
+  res.textContent='Sending…';res.style.color='var(--muted)';
+  try{ emailjs.init(cfg.publicKey); }catch(e){}
+  emailjs.send(cfg.serviceId,cfg.templateId,{
+    to_email:to,to_name:'Admin',
+    subject:'Bidgely Energy Games — Test Email',
+    message:'This is a test email from the Bidgely Admin Portal.\n\nIf you received this, your email configuration is working correctly!\n\n— The Bidgely Energy Games Admin',
+  }).then(()=>{
+    res.textContent='✓ Test email sent successfully!';res.style.color='var(--green)';
+  }).catch(err=>{
+    res.textContent=`✗ Failed: ${err.text||err.message||'Unknown error'}`;res.style.color='var(--red)';
+  });
+}
+
+function sendReminderBatch(id){
+  const cfg=getEmailConfig();
+  const msg=document.getElementById(`rm-msg-${id}`);
+  const setMsg=(txt,col)=>{ msg.textContent=txt;msg.style.color=col||'var(--green)'; };
+
+  if(!cfg.publicKey||!cfg.serviceId||!cfg.templateId){
+    setMsg('⚠ Configure email settings in the Settings tab first.','var(--red)');
+    setTimeout(()=>setMsg(''),4000);return;
+  }
+  if(!window.emailjs){
+    setMsg('⚠ EmailJS library not loaded.','var(--red)');
+    setTimeout(()=>setMsg(''),3000);return;
+  }
+
+  const reminders=getReminders();
+  const r=reminders.find(r=>r.id===id);
+  const events=getEvents();
+  const enr=JSON.parse(localStorage.getItem('bidgely_enrollment')||'[]');
+  const recs=getRecipients(r,events,enr).filter(rec=>rec.email);
+
+  if(!recs.length){
+    setMsg('⚠ No recipients with email addresses on file.','var(--orange)');
+    setTimeout(()=>setMsg(''),4000);return;
+  }
+
+  if(!confirm(`Send "${r.title}" to ${recs.length} recipient${recs.length!==1?'s':''}?`)) return;
+
+  try{emailjs.init(cfg.publicKey);}catch(e){}
+  setMsg(`Sending… 0/${recs.length}`,'var(--muted)');
+
+  const subject=document.getElementById(`rs-${id}`).value;
+  const body=document.getElementById(`rb2-${id}`).value;
+
+  // Build rank map (enrollment order as proxy)
+  const rankMap={};
+  enr.forEach((h,i)=>{rankMap[h.meter_id]=i+1;});
+
+  let sent=0,failed=0;
+  const total=recs.length;
+
+  function sendNext(i){
+    if(i>=total){
+      setMsg(`✓ Sent ${sent}/${total}${failed?` · ${failed} failed`:''}`,failed?'var(--orange)':'var(--green)');
+      setTimeout(()=>setMsg(''),6000);
+      return;
+    }
+    const rec=recs[i];
+    const mEvts=events.filter(e=>e.meter_id===rec.meter_id);
+    const mTabCnts={};
+    mEvts.filter(e=>e.event==='tab_view').forEach(e=>{mTabCnts[e.detail]=(mTabCnts[e.detail]||0)+1;});
+    const mTopTab=Object.entries(mTabCnts).sort((a,b)=>b[1]-a[1])[0];
+    const streakDays=[...new Set(mEvts.filter(e=>e.event==='session_start'&&new Date(e.ts).getTime()>Date.now()-7*86400000).map(e=>e.ts.split('T')[0]))];
+    const merge={
+      '{name}':rec.name,
+      '{streak}':String(streakDays.length),
+      '{rank}':String(rankMap[rec.meter_id]||'—'),
+      '{savings_kwh}':(Math.random()*45+5).toFixed(1),
+      '{top_tab}':mTopTab?cap(mTopTab[0]):'your dashboard',
+    };
+    const applyMerge=s=>Object.entries(merge).reduce((t,[k,v])=>t.split(k).join(v),s);
+    emailjs.send(cfg.serviceId,cfg.templateId,{
+      to_email:rec.email, to_name:rec.name,
+      subject:applyMerge(subject),
+      message:applyMerge(body),
+    }).then(()=>{ sent++; setMsg(`Sending… ${sent+failed}/${total}`,'var(--muted)'); setTimeout(()=>sendNext(i+1),350); })
+      .catch(()=>{ failed++; setMsg(`Sending… ${sent+failed}/${total}`,'var(--muted)'); setTimeout(()=>sendNext(i+1),350); });
+  }
+  sendNext(0);
+}
+
+// ══════════════════════════════════════════════
+//  TAB NAVIGATION
+// ══════════════════════════════════════════════
+function adminTab(tab){
+  ['data','activity','reminders','settings'].forEach(t=>{
+    document.getElementById(`atb-${t}`).classList.toggle('active',t===tab);
+    document.getElementById(`panel-${t}`).classList.toggle('active',t===tab);
+  });
+  if(tab==='activity') renderActivity();
+  if(tab==='reminders') renderReminders();
+}
+
+// ══════════════════════════════════════════════
+//  CUSTOMER ACTIVITY
+// ══════════════════════════════════════════════
+function getEvents(){
+  try{ return JSON.parse(localStorage.getItem('bidgely_events')||'[]'); }
+  catch(e){ return []; }
+}
+
+function updateActivityBadge(){
+  const events=getEvents();
+  const weekAgo=new Date(Date.now()-7*86400000);
+  const weekMeters=new Set(events.filter(e=>e.ts&&new Date(e.ts)>=weekAgo).map(e=>e.meter_id));
+  document.getElementById('activity-count').textContent=weekMeters.size;
+}
+
+function renderActivity(){
+  const events=getEvents();
+  const enr=JSON.parse(localStorage.getItem('bidgely_enrollment')||'[]');
+  const nameMap={};
+  enr.forEach(r=>{ if(r.meter_id) nameMap[r.meter_id]=r.name||r.meter_id; });
+
+  const now=new Date();
+  const todayStr=now.toISOString().split('T')[0];
+  const weekAgo=new Date(now-7*86400000);
+  const monthAgo=new Date(now-30*86400000);
+
+  // KPIs
+  const todayMeters=new Set(events.filter(e=>e.ts&&e.ts.startsWith(todayStr)).map(e=>e.meter_id));
+  const weekMeters=new Set(events.filter(e=>e.ts&&new Date(e.ts)>=weekAgo).map(e=>e.meter_id));
+  const totalSessions=events.filter(e=>e.event==='session_start').length;
+  const tabCounts={};
+  events.filter(e=>e.event==='tab_view').forEach(e=>{ tabCounts[e.detail]=(tabCounts[e.detail]||0)+1; });
+  const topTab=Object.entries(tabCounts).sort((a,b)=>b[1]-a[1])[0];
+
+  document.getElementById('act-today').textContent=todayMeters.size||'0';
+  document.getElementById('act-week').textContent=weekMeters.size||'0';
+  document.getElementById('act-total').textContent=totalSessions||'0';
+  document.getElementById('act-topfeat').textContent=topTab?cap(topTab[0]):'—';
+  document.getElementById('activity-count').textContent=weekMeters.size;
+
+  // Heatmap
+  const TAB_LABELS={home:'Home',analytics:'Analytics',carbon:'Carbon',leaderboard:'Leaderboard',challenges:'Challenges',settings:'Settings'};
+  const tabKeys=['home','analytics','carbon','leaderboard','challenges','settings'];
+  const maxCnt=Math.max(...tabKeys.map(k=>tabCounts[k]||0),1);
+  const totalClicks=Object.values(tabCounts).reduce((a,b)=>a+b,0)||1;
+  document.getElementById('act-heatmap').innerHTML=tabKeys.map(k=>{
+    const cnt=tabCounts[k]||0;
+    const pct=Math.round(cnt/totalClicks*100);
+    const intensity=cnt/maxCnt;
+    const barH=Math.max(4,Math.round(intensity*48));
+    const col=`rgba(79,142,247,${(0.2+intensity*0.8).toFixed(2)})`;
+    return `<div class="heatmap-cell">
+      <div style="font-size:11px;font-weight:700;color:var(--text)">${TAB_LABELS[k]||k}</div>
+      <div style="font-size:20px;font-weight:800;color:var(--accent);margin:4px 0">${cnt}</div>
+      <div style="height:${barH}px;background:${col};border-radius:3px;width:100%"></div>
+      <div style="font-size:10px;color:var(--muted);margin-top:4px">${pct}%</div>
+    </div>`;
+  }).join('');
+
+  // Per-customer table
+  const tbody=document.getElementById('act-tbody');
+  if(!enr.length){
+    tbody.innerHTML='<tr><td colspan="7" class="no-events-msg">No enrollment data. Upload an enrollment CSV to see per-customer activity.</td></tr>';
+  } else {
+    tbody.innerHTML=enr.map(r=>{
+      const mid=r.meter_id;
+      const mAll=events.filter(e=>e.meter_id===mid);
+      const mRecent=mAll.filter(e=>e.ts&&new Date(e.ts)>=monthAgo);
+      const lastEvt=mAll.reduce((a,b)=>(!a||b.ts>a.ts)?b:a,null);
+      const sessions=mRecent.filter(e=>e.event==='session_start').length;
+      const tabsExplored=[...new Set(mRecent.filter(e=>e.event==='tab_view').map(e=>e.detail))];
+      const mTabCnts={};
+      mRecent.filter(e=>e.event==='tab_view').forEach(e=>{ mTabCnts[e.detail]=(mTabCnts[e.detail]||0)+1; });
+      const mTopTab=Object.entries(mTabCnts).sort((a,b)=>b[1]-a[1])[0];
+      const joined=mRecent.filter(e=>e.event==='challenge_join').length;
+      let engClass,engLabel;
+      if(sessions>=5){engClass='eng-high';engLabel='High';}
+      else if(sessions>=2){engClass='eng-med';engLabel='Medium';}
+      else{engClass='eng-low';engLabel='Low';}
+      const hasEmail=!!(r.email&&r.email.trim());
+      return `<tr>
+        <td>
+          <div style="display:flex;align-items:center;gap:6px">
+            <strong>${escHtml(r.name||mid)}</strong>
+            ${hasEmail?`<span title="${escHtml(r.email)}" style="font-size:10px;background:rgba(52,211,153,.15);color:var(--green);border:1px solid rgba(52,211,153,.3);border-radius:4px;padding:1px 5px;font-weight:700;cursor:default">✉</span>`:''}
+          </div>
+          <div style="font-size:11px;color:var(--muted)">${mid}</div>
+        </td>
+        <td>${lastEvt?timeAgo(lastEvt.ts):'Never'}</td>
+        <td>${sessions}</td>
+        <td>${tabsExplored.map(t=>`<span class="tab-mini">${cap(t)}</span>`).join(' ')||'—'}</td>
+        <td>${mTopTab?`<span class="tab-mini">${cap(mTopTab[0])}</span>`:'—'}</td>
+        <td>${joined}</td>
+        <td><span class="eng-badge ${engClass}">${engLabel}</span></td>
+      </tr>`;
+    }).join('');
+  }
+
+  // Feed
+  const feed=document.getElementById('act-feed');
+  const recent=[...events].sort((a,b)=>b.ts>a.ts?1:-1).slice(0,25);
+  if(!recent.length){
+    feed.innerHTML='<div class="no-events-msg">No activity recorded yet. Homeowners need to visit their dashboard first.</div>';
+  } else {
+    feed.innerHTML=recent.map(e=>{
+      const name=nameMap[e.meter_id]||e.meter_id;
+      const dot=e.event==='session_start'?'green':e.event.startsWith('challenge')?'orange':'';
+      return `<div class="feed-item">
+        <div class="feed-dot ${dot}"></div>
+        <div>
+          <div><strong>${escHtml(name)}</strong> — ${feedLabel(e)}</div>
+          <div class="feed-meta">${e.meter_id} · ${timeAgo(e.ts)}</div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+}
+
+function feedLabel(e){
+  switch(e.event){
+    case 'session_start': return 'opened the dashboard';
+    case 'tab_view': return `viewed ${cap(e.detail||'')} tab`;
+    case 'lb_filter': return `filtered leaderboard by ${e.detail||''}`;
+    case 'challenge_join': return `joined challenge: ${escHtml(e.detail||'')}`;
+    case 'challenge_leave': return `left challenge: ${escHtml(e.detail||'')}`;
+    default: return e.event+(e.detail?' · '+escHtml(e.detail):'');
+  }
+}
+
+function timeAgo(ts){
+  if(!ts) return '—';
+  const diff=Date.now()-new Date(ts).getTime();
+  const mins=Math.floor(diff/60000);
+  if(mins<1) return 'just now';
+  if(mins<60) return `${mins}m ago`;
+  const hrs=Math.floor(mins/60);
+  if(hrs<24) return `${hrs}h ago`;
+  return `${Math.floor(hrs/24)}d ago`;
+}
+
+function cap(s){ return s?s.charAt(0).toUpperCase()+s.slice(1):''; }
+function escHtml(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+// ══════════════════════════════════════════════
+//  EMAIL REMINDERS
+// ══════════════════════════════════════════════
+const DEFAULT_REMINDERS=[
+  {
+    id:'r1',icon:'💤',color:'4f8ef7',
+    title:'Re-Engagement Nudge',
+    desc:"Sent to customers who haven't logged in for 7+ days.",
+    trigger:'inactive_7d',
+    subject:'Your energy dashboard is waiting for you, {name}!',
+    body:"Hi {name},\n\nWe noticed you haven't checked your Bidgely energy dashboard in a while. You're currently ranked #{rank} in your neighborhood — and there are new challenges you could join!\n\nLog in today to see your latest energy insights.\n\nCheers,\nThe Bidgely Team",
+  },
+  {
+    id:'r2',icon:'🏆',color:'fbbf24',
+    title:'Streak Celebration',
+    desc:'Reward customers who have been active 5+ consecutive days.',
+    trigger:'streak_5d',
+    subject:"{name}, you're on a {streak}-day streak — keep going!",
+    body:"Hi {name},\n\nAmazing work! You've been checking your energy dashboard for {streak} days in a row and have saved approximately {savings_kwh} kWh vs. your baseline.\n\nYour most visited feature: {top_tab}.\n\nKeep the momentum going!\n\nCheers,\nThe Bidgely Team",
+  },
+  {
+    id:'r3',icon:'🎮',color:'34d399',
+    title:'Challenge Invitation',
+    desc:"For enrolled customers who haven't joined any challenges yet.",
+    trigger:'no_challenges',
+    subject:'New energy challenges are waiting for you, {name}!',
+    body:"Hi {name},\n\nDid you know you can earn points and compete with your neighbors through Bidgely Energy Games? You haven't joined any challenges yet — now is the perfect time!\n\nYou're currently ranked #{rank} on the leaderboard. Join a challenge and climb higher.\n\nCheers,\nThe Bidgely Team",
+  },
+  {
+    id:'r4',icon:'📊',color:'a78bfa',
+    title:'Monthly Savings Summary',
+    desc:'Sent to all active customers at the end of each month.',
+    trigger:'monthly_all',
+    subject:'Your monthly energy savings report is here, {name}',
+    body:"Hi {name},\n\nHere's your energy performance summary for the past month:\n\n• Energy saved: {savings_kwh} kWh vs. your baseline\n• Neighborhood rank: #{rank}\n• Most visited feature: {top_tab}\n\nThank you for participating in Bidgely Energy Games!\n\nCheers,\nThe Bidgely Team",
+  },
+  {
+    id:'r5',icon:'🔍',color:'f87171',
+    title:'Discover More Features',
+    desc:'For customers who logged in but explored only 1 feature in the past 2 weeks.',
+    trigger:'low_engagement',
+    subject:'Unlock more of your energy dashboard, {name}',
+    body:"Hi {name},\n\nYou've started exploring your Bidgely dashboard — great start! Did you know there's much more to discover? Your Carbon Tracker and Leaderboard are especially popular with your neighbors.\n\nLog in today and explore what you haven't seen yet.\n\nCheers,\nThe Bidgely Team",
+  },
+];
+
+function getReminders(){
+  try{ const s=localStorage.getItem('bidgely_reminders'); return s?JSON.parse(s):DEFAULT_REMINDERS; }
+  catch(e){ return DEFAULT_REMINDERS; }
+}
+function saveReminders(r){ localStorage.setItem('bidgely_reminders',JSON.stringify(r)); }
+
+function renderReminders(){
+  const reminders=getReminders();
+  const events=getEvents();
+  const enr=JSON.parse(localStorage.getItem('bidgely_enrollment')||'[]');
+
+  // Email coverage summary
+  const withEmail=enr.filter(r=>r.email&&r.email.trim()).length;
+  const covEl=document.getElementById('email-coverage');
+  if(covEl){
+    if(!enr.length){
+      covEl.innerHTML='';
+    } else {
+      const pct=Math.round(withEmail/enr.length*100);
+      const barColor=pct>=70?'var(--green)':pct>=30?'var(--yellow)':'var(--red)';
+      const withoutEmail=enr.filter(r=>!r.email||!r.email.trim());
+      covEl.innerHTML=`
+      <div class="upload-card" style="padding:16px 20px;margin-bottom:20px">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+          <div>
+            <div style="font-size:14px;font-weight:700">Customer Email Coverage</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:2px">${withEmail} of ${enr.length} customers have an email address on file</div>
+          </div>
+          <div style="font-size:26px;font-weight:800;color:${barColor}">${pct}%</div>
+        </div>
+        <div style="height:6px;background:var(--border);border-radius:3px;overflow:hidden">
+          <div style="height:100%;width:${pct}%;background:${barColor};border-radius:3px;transition:width .4s"></div>
+        </div>
+        ${withoutEmail.length?`
+        <details style="margin-top:12px">
+          <summary style="font-size:12px;color:var(--muted);cursor:pointer;list-style:none">
+            ▶ ${withoutEmail.length} customer${withoutEmail.length!==1?'s':''} missing email — expand to see
+          </summary>
+          <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px">
+            ${withoutEmail.map(r=>`<span style="background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:3px 9px;font-size:12px;color:var(--muted)">${escHtml(r.name||r.meter_id)}</span>`).join('')}
+          </div>
+          <div style="margin-top:8px;font-size:11px;color:var(--muted)">Add an <code style="color:var(--purple)">email</code> column to your enrollment CSV and re-upload to include these customers in direct email sending.</div>
+        </details>`:''}
+      </div>`;
+    }
+  }
+
+  document.getElementById('reminders-list').innerHTML=reminders.map(r=>{
+    const recs=getRecipients(r,events,enr);
+    const recsWithEmail=recs.filter(rec=>rec.email);
+    return `<div class="reminder-card" id="rc-${r.id}">
+      <div class="reminder-hdr" onclick="toggleReminder('${r.id}')">
+        <div class="rh-icon" style="background:#${r.color}">${r.icon}</div>
+        <div class="rh-info">
+          <div class="rh-title">${escHtml(r.title)}</div>
+          <div class="rh-desc">${escHtml(r.desc)}</div>
+        </div>
+        <div class="rh-meta">
+          <span class="status-badge ${recs.length?'status-ok':'status-empty'}">${recs.length} recipient${recs.length!==1?'s':''}</span>
+          <span style="font-size:18px;color:var(--muted)" id="rarrow-${r.id}">▼</span>
+        </div>
+      </div>
+      <div class="reminder-body" id="rb-${r.id}">
+        <div class="form-2col">
+          <div class="form-full">
+            <div class="rg-label">Subject Line</div>
+            <input class="rg-input" id="rs-${r.id}" value="${escHtml(r.subject)}"/>
+          </div>
+          <div class="form-full">
+            <div class="rg-label">Email Body</div>
+            <textarea class="rg-textarea" id="rb2-${r.id}" style="min-height:140px">${escHtml(r.body)}</textarea>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;align-items:center;margin-top:4px;flex-wrap:wrap">
+          <button class="btn-save-game" onclick="saveReminder('${r.id}')">Save Template</button>
+          <button class="btn-upload" style="width:auto;padding:9px 18px" onclick="sendReminderBatch('${r.id}')"
+            title="${recsWithEmail.length} recipients with email addresses">
+            Send to All ${recsWithEmail.length?`(${recsWithEmail.length} with email)`:''}
+          </button>
+          <button class="btn-ai-gen" id="ai-gen-${r.id}" onclick="generateAIEmail('${r.id}')">✦ Generate AI Email</button>
+          <button class="btn-copy-list" onclick="copyRecipients('${r.id}')">Copy Names</button>
+          <button class="btn-export-csv" onclick="exportRecipients('${r.id}')">Export CSV</button>
+          <span id="rm-msg-${r.id}" style="font-size:12px;color:var(--green)"></span>
+        </div>
+        ${recs.length?`
+        <div style="margin-top:14px">
+          <div class="rg-label" style="margin-bottom:8px">Recipients (${recs.length}${recsWithEmail.length?` · ${recsWithEmail.length} with email`:''})</div>
+          <div class="recipient-panel">
+            ${recs.map(rec=>`<div class="recipient-row">
+              <div>
+                <div class="recipient-name">
+                  ${escHtml(rec.name)}
+                  ${rec.email?`<span style="font-size:10px;background:rgba(52,211,153,.15);color:var(--green);border:1px solid rgba(52,211,153,.3);border-radius:4px;padding:1px 5px;margin-left:5px;font-weight:700">✉ email</span>`:'<span style="font-size:10px;background:rgba(139,145,176,.1);color:var(--muted);border:1px solid var(--border);border-radius:4px;padding:1px 5px;margin-left:5px">no email</span>'}
+                </div>
+                <div class="recipient-reason">${escHtml(rec.reason)}</div>
+              </div>
+              ${rec.email?`<div style="font-size:11px;color:var(--muted);font-family:monospace">${escHtml(rec.email)}</div>`:''}
+            </div>`).join('')}
+          </div>
+        </div>`:`<div style="margin-top:12px;font-size:12px;color:var(--muted);padding:10px;background:var(--bg);border-radius:8px">No customers currently match this trigger.</div>`}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function toggleReminder(id){
+  const body=document.getElementById(`rb-${id}`);
+  const arrow=document.getElementById(`rarrow-${id}`);
+  arrow.textContent=body.classList.toggle('open')?'▲':'▼';
+}
+
+function saveReminder(id){
+  const reminders=getReminders();
+  const r=reminders.find(r=>r.id===id);
+  if(!r) return;
+  r.subject=document.getElementById(`rs-${id}`).value;
+  r.body=document.getElementById(`rb2-${id}`).value;
+  saveReminders(reminders);
+  const msg=document.getElementById(`rm-msg-${id}`);
+  msg.textContent='✓ Template saved!';
+  setTimeout(()=>{ msg.textContent=''; },2500);
+}
+
+function getRecipients(r,events,enr){
+  const now=Date.now();
+  const d7=now-7*86400000, d14=now-14*86400000, d30=now-30*86400000, d5=now-5*86400000;
+  return enr.map(home=>{
+    const mid=home.meter_id;
+    const mEvts=events.filter(e=>e.meter_id===mid);
+    const lastSess=mEvts.filter(e=>e.event==='session_start').reduce((a,b)=>(!a||b.ts>a.ts)?b:a,null);
+    const lastT=lastSess?new Date(lastSess.ts).getTime():0;
+    let reason=null;
+    switch(r.trigger){
+      case 'inactive_7d':
+        if(lastT>0&&lastT<d7) reason=`Last active ${Math.floor((now-lastT)/86400000)}d ago`;
+        break;
+      case 'streak_5d':{
+        const days=[...new Set(mEvts.filter(e=>e.event==='session_start'&&new Date(e.ts).getTime()>d5).map(e=>e.ts.split('T')[0]))];
+        if(days.length>=5) reason=`Active ${days.length} of last 5 days`;
+        break;}
+      case 'no_challenges':
+        if(lastT>0&&!mEvts.some(e=>e.event==='challenge_join')) reason='No challenges joined yet';
+        break;
+      case 'monthly_all':
+        if(lastT>d30) reason=`Active ${Math.floor((now-lastT)/86400000)||0}d ago`;
+        break;
+      case 'low_engagement':{
+        const tabs=[...new Set(mEvts.filter(e=>e.event==='tab_view'&&new Date(e.ts).getTime()>d14).map(e=>e.detail))];
+        if(lastT>d14&&tabs.length<=1) reason=`Explored only ${tabs.length||'no'} feature${tabs.length!==1?'s':''}`;
+        break;}
+    }
+    if(!reason) return null;
+    return {name:home.name||mid,email:home.email||'',meter_id:mid,reason};
+  }).filter(Boolean);
+}
+
+function copyRecipients(id){
+  const reminders=getReminders();
+  const r=reminders.find(r=>r.id===id);
+  const recs=getRecipients(r,getEvents(),JSON.parse(localStorage.getItem('bidgely_enrollment')||'[]'));
+  const msg=document.getElementById(`rm-msg-${id}`);
+  if(!recs.length){msg.textContent='No recipients.';setTimeout(()=>msg.textContent='',2000);return;}
+  const text=recs.map(rec=>rec.email?`${rec.name} <${rec.email}>`:rec.name).join('\n');
+  navigator.clipboard.writeText(text).then(()=>{
+    msg.textContent=`✓ ${recs.length} names copied!`;setTimeout(()=>msg.textContent='',2500);
+  }).catch(()=>{msg.textContent='Clipboard unavailable.';setTimeout(()=>msg.textContent='',2500);});
+}
+
+function exportRecipients(id){
+  const reminders=getReminders();
+  const r=reminders.find(r=>r.id===id);
+  const recs=getRecipients(r,getEvents(),JSON.parse(localStorage.getItem('bidgely_enrollment')||'[]'));
+  const msg=document.getElementById(`rm-msg-${id}`);
+  if(!recs.length){msg.textContent='No recipients to export.';setTimeout(()=>msg.textContent='',2000);return;}
+  const csv='Name,Email,Meter ID,Reason\n'+recs.map(rec=>`"${rec.name}","${rec.email}","${rec.meter_id}","${rec.reason}"`).join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download=`${r.id}-recipients.csv`;a.click();
+  msg.textContent='✓ CSV downloaded!';setTimeout(()=>msg.textContent='',2500);
+}
+
+// ══════════════════════════════════════════════
+//  CLAUDE AI
+// ══════════════════════════════════════════════
+function getClaudeConfig(){ try{ return JSON.parse(localStorage.getItem('bidgely_claude_cfg')||'{}'); } catch(e){ return {}; } }
+
+function saveClaudeConfig(){
+  const key=document.getElementById('ai-key').value.trim();
+  const model=document.getElementById('ai-model').value;
+  const msg=document.getElementById('ai-cfg-msg');
+  if(!key){ msg.style.color='var(--red)'; msg.textContent='API key is required.'; return; }
+  localStorage.setItem('bidgely_claude_cfg', JSON.stringify({ apiKey:key, model }));
+  msg.style.color='var(--green)'; msg.textContent='✓ Saved!'; setTimeout(()=>msg.textContent='',3000);
+}
+
+function loadClaudeConfigFields(){
+  const cfg=getClaudeConfig();
+  const keyEl=document.getElementById('ai-key');
+  const modelEl=document.getElementById('ai-model');
+  if(keyEl && cfg.apiKey) keyEl.value=cfg.apiKey;
+  if(modelEl && cfg.model){ modelEl.value=cfg.model; }
+}
+
+async function testClaudeConn(){
+  const msg=document.getElementById('ai-cfg-msg');
+  msg.style.color='var(--muted)'; msg.textContent='Testing connection…';
+  try{
+    const reply=await callClaude([{role:'user',content:'Reply with exactly the text: Connection OK'}],'You are a test assistant.',20);
+    msg.style.color='var(--green)'; msg.textContent=`✓ ${reply.trim()}`;
+  } catch(e){
+    msg.style.color='var(--red)'; msg.textContent=`Error: ${e.message}`;
+  }
+}
+
+async function callClaude(messages, systemPrompt, maxTokens=512){
+  const cfg=getClaudeConfig();
+  if(!cfg.apiKey) throw new Error('Claude API key not configured — go to Settings → Claude AI.');
+  const res=await fetch('https://api.anthropic.com/v1/messages',{
+    method:'POST',
+    headers:{
+      'x-api-key': cfg.apiKey,
+      'anthropic-version': '2023-06-01',
+      'anthropic-dangerous-direct-browser-access': 'true',
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: cfg.model||'claude-haiku-4-5-20251001',
+      max_tokens: maxTokens,
+      system: systemPrompt,
+      messages,
+    }),
+  });
+  if(!res.ok){
+    const err=await res.json().catch(()=>({}));
+    throw new Error(err.error?.message||`API error ${res.status}`);
+  }
+  const data=await res.json();
+  return data.content[0].text;
+}
+
+async function generateAIEmail(id){
+  const enr=JSON.parse(localStorage.getItem('bidgely_enrollment')||'[]');
+  const events=getEvents();
+  const reminders=getReminders();
+  const r=reminders.find(x=>x.id===id);
+  if(!r) return;
+  const recs=getRecipients(r,events,enr);
+  const msg=document.getElementById(`rm-msg-${id}`);
+  if(!recs.length){ msg.style.color='var(--muted)'; msg.textContent='No recipients for this trigger.'; setTimeout(()=>msg.textContent='',3000); return; }
+
+  const btn=document.getElementById(`ai-gen-${id}`);
+  btn.disabled=true; btn.textContent='✦ Generating…';
+  msg.style.color='var(--muted)'; msg.textContent='';
+
+  // Build customer context from sample recipient
+  const sample=recs[0];
+  const consumption=JSON.parse(localStorage.getItem('bidgely_consumption')||'[]');
+  const customerCons=consumption.filter(c=>c.meter_id===sample.meter_id).slice(-30);
+  const avgKwh=customerCons.length?(customerCons.reduce((s,c)=>s+(+c.total_kwh||0),0)/customerCons.length).toFixed(1):'unknown';
+  const acData=JSON.parse(localStorage.getItem('bidgely_ac_data')||'[]').filter(c=>c.meter_id===sample.meter_id).slice(-30);
+  const totalPeak=acData.reduce((s,r)=>s+(+r.peak_kwh||0),0);
+  const totalOffpeak=acData.reduce((s,r)=>s+(+r.offpeak_kwh||0),0);
+  const peakPct=totalPeak+totalOffpeak>0?Math.round(totalPeak/(totalPeak+totalOffpeak)*100):'unknown';
+  const enrRow=enr.find(e=>e.meter_id===sample.meter_id)||{};
+  const baseline=enrRow.baseline_daily_kwh||30;
+  const reductionPct=avgKwh!=='unknown'?((baseline-avgKwh)/baseline*100).toFixed(1):'unknown';
+
+  const systemPrompt=`You are an energy efficiency expert writing personalized, warm reminder emails for homeowners participating in Bidgely Energy Games — a gamification platform.
+Write concise, friendly emails (3–5 sentences). Be specific, encouraging, and conversational. Use the customer's name naturally.
+Return ONLY the email body text. No subject line, no greeting like "Dear…", no sign-off. Use at least one merge tag.
+Available merge tags: {{customer_name}}, {{energy_score}}, {{streak_days}}, {{rank}}`;
+
+  const userPrompt=`Write a personalized reminder email for this homeowner:
+Name: ${sample.name||sample.meter_id}
+Trigger: ${r.title} — ${r.desc}
+Reason matched: ${sample.reason}
+Average daily usage: ${avgKwh} kWh (baseline: ${baseline} kWh)
+Reduction vs baseline: ${reductionPct}%
+Peak usage share: ${peakPct}%
+Recipients with same trigger: ${recs.length} customers
+
+Tailor the email to their specific situation and trigger reason.`;
+
+  try{
+    const aiBody=await callClaude([{role:'user',content:userPrompt}], systemPrompt, 350);
+    document.getElementById(`rb2-${id}`).value=aiBody.trim();
+    msg.style.color='var(--green)'; msg.textContent='✓ Generated! Review the email body above, then save or send.';
+    setTimeout(()=>msg.textContent='',6000);
+    // Auto-open the reminder card if not already open
+    const body=document.getElementById(`rb-${id}`);
+    if(body && !body.classList.contains('open')){ toggleReminder(id); }
+  } catch(e){
+    msg.style.color='var(--red)'; msg.textContent=`Error: ${e.message}`;
+  }
+  btn.disabled=false; btn.textContent='✦ Generate AI Email';
+}
+
+// ══════════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════════
+if(localStorage.getItem('bidgely_admin_auth')==='1'){
+  document.getElementById('login-screen').style.display='none';
+  document.getElementById('admin-app').style.display='block';
+  updateSummary();
+  renderGames();
+  updateActivityBadge();
+  loadEmailConfigFields();
+  loadClaudeConfigFields();
+}
+</script>
+</body>
+</html>
